@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #0a191e;
+  --color-fg: #eaf1ee;
+  --color-card: #12292f;
+  --color-accent: #4a9878;
+  --color-gold: #d8b65c;
+  --color-muted: #8ea8a6;
+  --color-danger: #cb4a3d;
+  --color-negative: #ff8a7e;
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+html {
+  background: radial-gradient(900px 520px at 50% -8%, #17423f 0%, transparent 70%) fixed, var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+}
+
+.touch-target {
+  min-height: 3rem;
+  padding-inline: 1rem;
+}

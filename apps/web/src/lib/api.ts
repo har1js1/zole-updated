@@ -1,0 +1,74 @@
+const base = import.meta.env.VITE_API_URL ?? '';
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${base}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error((body as { error?: string }).error ?? `http_${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+export type TournamentListItem = { slug: string; name: string };
+
+export function listTournaments() {
+  return json<TournamentListItem[]>('/api/v1/tournaments');
+}
+
+export function joinTournament(slug: string, code: string) {
+  return json<{ slug: string; role: string }>('/api/v1/join', {
+    method: 'POST',
+    body: JSON.stringify({ slug, code }),
+  });
+}
+
+export function createTournament(body: {
+  name: string;
+  players: string[];
+  joinCode: string;
+  hostCode: string;
+}) {
+  return json<{ slug: string }>('/api/v1/tournaments', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export type LeaderboardRow = { place: number; name: string; lp: number; sm: number };
+
+export type TournamentView = {
+  slug: string;
+  name: string;
+  round: number;
+  tables: { name: string; players: string[] }[];
+  hands: unknown[];
+  leaderboard: { ranking: LeaderboardRow[] };
+};
+
+export function fetchTournament(slug: string) {
+  return json<TournamentView>(`/api/v1/tournaments/${slug}`);
+}
+
+export function postHand(
+  slug: string,
+  body: {
+    tableIndex: number;
+    dealerIndex: number;
+    game: string;
+    outcomeIndex?: number;
+    mainPlayer?: string;
+    idempotencyKey?: string;
+  },
+) {
+  return json<{ ok: boolean }>(`/api/v1/tournaments/${slug}/hands`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}

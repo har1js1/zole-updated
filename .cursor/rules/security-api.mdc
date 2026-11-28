@@ -1,0 +1,14 @@
+---
+description: API security and validation
+globs: apps/api/**/*
+alwaysApply: false
+---
+
+# API security
+
+- Validate all input with Zod; return 400 with safe messages.
+- Argon2id for join/host/admin secrets; httpOnly session cookies; constant-time comparisons.
+- Check role + tournament scope on every mutation; host cannot cross tournaments.
+- Rate-limit join and login; idempotency key on hand create.
+- Helmet/CSP, HTTPS, CORS allowlist; never log codes or session tokens.
+- Hand points: call `packages/scoring` — reject if client payload does not match computed deltas.

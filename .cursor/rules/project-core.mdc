@@ -1,0 +1,14 @@
+---
+description: Core standards for Zole platform (all files)
+alwaysApply: true
+---
+
+# Zole project core
+
+- **Greenfield product** — no legacy API parity, no copying monolithic patterns from `zole-punkti`.
+- User-facing UI: **Latvian**. Code and docs: English.
+- Scoring in `packages/scoring` only; API **must** recompute hands server-side.
+- Follow `docs/06-engineering-standards.md` for security, design tokens, responsiveness, and definition of done.
+- Mobile-first (360px+), 48px touch targets, Radix-based accessible components.
+- `/api/v1` REST + SSE; Zod schemas in `packages/shared`.
+- No secrets in git.

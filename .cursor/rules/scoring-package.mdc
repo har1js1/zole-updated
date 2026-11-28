@@ -1,0 +1,12 @@
+---
+description: Scoring package rules and tests
+globs: packages/scoring/**/*
+alwaysApply: false
+---
+
+# Scoring package
+
+- Pure functions, no DOM or fetch. Export: `computeHandDeltas`, `computeStandings`, `assignPlacementPoints`, presets `BASE` / `PRE`.
+- Every change to point tables requires Vitest fixtures matching legacy `index.html` numbers.
+- 3-player and 4-player (dealer excluded) cases must both be covered.
+- Tie-breaking for placement uses `lpFor` average split — test multi-way ties.

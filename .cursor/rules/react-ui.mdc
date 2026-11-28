@@ -1,0 +1,14 @@
+---
+description: React and UI patterns for apps/web
+globs: apps/web/**/*.{tsx,ts}
+alwaysApply: false
+---
+
+# React UI
+
+- Functional components; colocate feature code under `features/<name>/`.
+- Route components stay thin — delegate to feature hooks (`useTournamentSSE`, `useHandEntry`).
+- Prefer TanStack Query for server state; SSE handler patches cache instead of full refetch when possible.
+- Use tokens from `apps/web/src/styles/tokens.css` and Radix primitives — no ad-hoc hex in features.
+- Hand entry: step wizard, large outcome buttons with point preview, confirm before save.
+- Test layouts at 360px; meet Lighthouse mobile ≥ 90 before feature is done.
