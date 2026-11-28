@@ -61,7 +61,7 @@ export function TablePage() {
   if (!slug) return null;
 
   return (
-    <motion step={step}>
+    <StepShell step={step}>
       {tableIndex === null ? (
         <Card>
           <Label>Izvēlies galdu</Label>
@@ -148,11 +148,11 @@ export function TablePage() {
       <Link to={`/t/${slug}`} className="text-sm text-(--color-muted)">
         ← Atpakaļ
       </Link>
-    </motion>
+    </StepShell>
   );
 }
 
-function motion({ step, children }: { step: number; children: React.ReactNode }) {
+function StepShell({ step, children }: { step: number; children: React.ReactNode }) {
   return (
     <div>
       <p className="mb-3 text-center text-xs text-(--color-muted)">

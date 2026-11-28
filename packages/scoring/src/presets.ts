@@ -3,7 +3,9 @@ export type GameType = 'Lielais' | 'Zole' | 'Mazā zole' | 'Galdiņš' | 'Custom
 
 export type OutcomeRow = readonly [label: string, points: number];
 
-const BASE: Record<string, OutcomeRow[]> = {
+type StandardGame = 'Lielais' | 'Zole' | 'Mazā zole' | 'Galdiņš';
+
+const BASE: Record<StandardGame, OutcomeRow[]> = {
   Lielais: [
     ['Uzvara 61–90', 2],
     ['Uzvara 91+ (jaņi)', 4],
@@ -24,7 +26,7 @@ const BASE: Record<string, OutcomeRow[]> = {
   Galdiņš: [['Zaudētājs', -4]],
 };
 
-function gamesFor(...keys: (keyof typeof BASE)[]): Record<string, OutcomeRow[]> {
+function gamesFor(...keys: StandardGame[]): Record<string, OutcomeRow[]> {
   const g: Record<string, OutcomeRow[]> = {};
   for (const k of keys) g[k] = [...BASE[k]];
   return g;
