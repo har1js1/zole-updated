@@ -11,14 +11,26 @@ export function AdminPage() {
 
   const login = async () => {
     setError('');
-    const res = await fetch(`${base}/api/v1/admin/session`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    });
-    if (res.ok) setOk(true);
-    else setError('Nepareiza parole vai admin nav ieslēgts serverī.');
+    try {
+      const res = await fetch(`${base}/api/v1/admin/session`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      if (res.ok) setOk(true);
+      else if (res.status === 403) {
+        setError('Nepareiza parole vai admin nav ieslēgts serverī (pārbaudi API logu: admin login on).');
+      } else {
+        setError(`Serveris atbildēja ar kļūdu (${res.status}).`);
+      }
+    } catch {
+      setError(
+        base
+          ? 'Nav savienojuma ar API. Vai VITE_API_URL ir pareizs un API darbojas?'
+          : 'Nav savienojuma ar API. Vai darbojas pnpm dev un ports 3001?',
+      );
+    }
   };
 
   return (

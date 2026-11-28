@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, Outlet, useParams } from 'react-router-dom';
 import { fetchEventSource } from '@microsoft/fetch-event-source';
-import { Button, Card, Shell } from '../components/Ui';
+import { Button, Card } from '../components/Ui';
 import { fetchTournament, nextRound } from '../lib/api';
+import { ensureTournamentSession } from '../lib/tournamentSession';
 
 export function TournamentPage() {
   const { slug = '' } = useParams();
@@ -19,6 +20,19 @@ export function TournamentPage() {
     mutationFn: () => nextRound(slug),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['tournament', slug] }),
   });
+
+  useEffect(() => {
+    if (!slug || tournament.isLoading) return;
+    if (tournament.data?.viewerRole) return;
+    let cancelled = false;
+    void (async () => {
+      const ok = await ensureTournamentSession(slug);
+      if (!cancelled && ok) await qc.invalidateQueries({ queryKey: ['tournament', slug] });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, tournament.isLoading, tournament.data?.viewerRole, qc]);
 
   useEffect(() => {
     if (!slug) return;
@@ -39,26 +53,22 @@ export function TournamentPage() {
   }, [slug, qc]);
 
   if (tournament.isLoading) {
-    return (
-      <Shell>
-        <Card>Ielādē…</Card>
-      </Shell>
-    );
+    return <Card>Ielādē…</Card>;
   }
 
   if (tournament.error || !tournament.data) {
     return (
-      <Shell>
+      <>
         <Card>Turnīru nevarēja ielādēt.</Card>
         <Link to="/">← Sākums</Link>
-      </Shell>
+      </>
     );
   }
 
   const t = tournament.data;
 
   return (
-    <Shell>
+    <>
       <h1 className="mb-4 text-2xl font-semibold text-(--color-gold)">{t.name}</h1>
       <p className="mb-3 text-sm text-(--color-muted)">{t.round}. kārta</p>
       {t.viewerRole === 'host' ? (
@@ -79,13 +89,13 @@ export function TournamentPage() {
       ) : null}
       <nav className="mb-4 grid grid-cols-2 gap-2">
         <Link className="touch-target flex items-center justify-center rounded-xl border border-[#21424a] bg-[#133038]" to="table">
-          Punki pie galda
+          Punkti pie galda
         </Link>
         <Link className="touch-target flex items-center justify-center rounded-xl border border-[#21424a] bg-[#133038]" to="live">
           Tabula
         </Link>
       </nav>
       <Outlet context={{ tournament: t, slug }} />
-    </Shell>
+    </>
   );
 }

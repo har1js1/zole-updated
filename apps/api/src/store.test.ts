@@ -12,6 +12,44 @@ describe('Store', () => {
     store = new Store(db);
   });
 
+  it('stores null maxRounds for unlimited tournament length', () => {
+    const { slug } = store.createTournament({
+      name: 'Open',
+      players: ['A', 'B', 'C'],
+      joinCode: 'abc',
+      hostCode: 'xyz',
+      placementPoints: [6, 4, 2, 0],
+      roundEnd: { handsLimitEnabled: true, handsPerTable: 24, timeLimitEnabled: false },
+      maxRounds: null,
+      rulesPreset: 'MG',
+    });
+    const config = store.parseConfig(store.getBySlug(slug)!);
+    expect(config.maxRounds).toBeNull();
+  });
+
+  it('persists extended tournament settings in config', () => {
+    const { slug } = store.createTournament({
+      name: 'Cfg',
+      players: ['A', 'B', 'C'],
+      joinCode: 'abc',
+      hostCode: 'xyz',
+      placementPoints: [8, 5, 3, 1],
+      roundEnd: {
+        handsLimitEnabled: true,
+        handsPerTable: 20,
+        timeLimitEnabled: true,
+        timeMinutes: 60,
+      },
+      maxRounds: 5,
+      rulesPreset: 'MG',
+    });
+    const config = store.parseConfig(store.getBySlug(slug)!);
+    expect(config.placementPoints).toEqual([8, 5, 3, 1]);
+    expect(config.roundEnd?.handsPerTable).toBe(20);
+    expect(config.roundEnd?.timeMinutes).toBe(60);
+    expect(config.maxRounds).toBe(5);
+  });
+
   it('rejects idempotent duplicate hand writes', () => {
     const { slug } = store.createTournament({
       name: 'Test',
@@ -61,6 +99,22 @@ describe('Store', () => {
     ).toThrow('main_not_active');
   });
 
+  it('assigns round dealer per table on create and advance', () => {
+    const { slug, id } = store.createTournament({
+      name: 'Dealer',
+      players: ['A', 'B', 'C'],
+      joinCode: 'play1234',
+      hostCode: 'host1234',
+    });
+    const config1 = store.parseConfig(store.getBySlug(slug)!);
+    expect(config1.tables[0]!.dealerName).toBeDefined();
+    expect(config1.tables[0]!.players).toContain(config1.tables[0]!.dealerName);
+
+    store.advanceRound(id);
+    const config2 = store.parseConfig(store.getBySlug(slug)!);
+    expect(config2.tables[0]!.dealerName).toBeDefined();
+  });
+
   it('advances round and re-seats by standings', () => {
     const { slug } = store.createTournament({
       name: 'Rounds',
@@ -103,5 +157,25 @@ describe('Store', () => {
     const board = store.leaderboard(row.id);
     expect(board.ranking[0]!.name).toBe('A');
     expect(board.ranking[0]!.lp).toBe(6);
+  });
+
+  it('lists player statistics across active tournaments', () => {
+    const { slug } = store.createTournament({
+      name: 'Stats cup',
+      players: ['A', 'B', 'C'],
+      joinCode: 'join2222',
+      hostCode: 'host2222',
+    });
+    const row = store.getBySlug(slug)!;
+    store.addHand(row.id, {
+      tableIndex: 0,
+      dealerIndex: 0,
+      game: 'Lielais',
+      outcomeIndex: 0,
+      mainPlayer: 'A',
+    });
+
+    const stats = store.listPlayerStatistics();
+    expect(stats.some((p) => p.name === 'A' && p.lp === 6 && p.tournamentSlug === slug)).toBe(true);
   });
 });

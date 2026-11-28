@@ -6,7 +6,8 @@
     "dev": "pnpm --parallel -r dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "gen:session-secret": "node scripts/generate-session-secret.mjs"
   },
   "engines": {
     "node": ">=22.5"

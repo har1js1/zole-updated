@@ -22,6 +22,20 @@ export function listTournaments() {
   return json<TournamentListItem[]>('/api/v1/tournaments');
 }
 
+export type PlayerStatisticRow = {
+  place: number;
+  name: string;
+  lp: number;
+  sm: number;
+  tournamentName: string;
+  tournamentSlug: string;
+  round: number;
+};
+
+export function fetchPlayerStatistics() {
+  return json<{ players: PlayerStatisticRow[] }>('/api/v1/statistics/players');
+}
+
 export function joinTournament(slug: string, code: string) {
   return json<{ slug: string; role: string }>('/api/v1/join', {
     method: 'POST',
@@ -29,12 +43,23 @@ export function joinTournament(slug: string, code: string) {
   });
 }
 
-export function createTournament(body: {
+export type CreateTournamentBody = {
   name: string;
   players: string[];
   joinCode: string;
   hostCode: string;
-}) {
+  placementPoints: [number, number, number, number];
+  roundEnd: {
+    handsLimitEnabled: boolean;
+    handsPerTable: number;
+    timeLimitEnabled: boolean;
+    timeMinutes?: number;
+  };
+  maxRounds: number | null;
+  rulesPreset: 'MG';
+};
+
+export function createTournament(body: CreateTournamentBody) {
   return json<{ slug: string }>('/api/v1/tournaments', {
     method: 'POST',
     body: JSON.stringify(body),
@@ -47,7 +72,7 @@ export type TournamentView = {
   slug: string;
   name: string;
   round: number;
-  tables: { name: string; players: string[] }[];
+  tables: { name: string; players: string[]; dealerName?: string }[];
   hands: unknown[];
   leaderboard: { ranking: LeaderboardRow[] };
   viewerRole?: 'player' | 'host';

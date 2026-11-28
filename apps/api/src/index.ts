@@ -1,7 +1,8 @@
+import './bootstrap-env';
 import { serve } from '@hono/node-server';
-import { openDatabase } from './db';
 import { createApp } from './app';
 import { Store } from './store';
+import { openDatabase } from './db';
 
 const port = Number(process.env.PORT) || 3001;
 const dbPath = process.env.DATABASE_PATH || './data/zole.db';
@@ -17,7 +18,8 @@ serve(
     port,
   },
   () => {
-    console.log(`API http://localhost:${port} (CORS: configure reverse proxy; web origin ${webOrigin})`);
+    const admin = process.env.ADMIN_PASSWORD ? 'on' : 'off (set ADMIN_PASSWORD in repo .env)';
+    console.log(`API http://localhost:${port} · web origin ${webOrigin} · admin login ${admin}`);
   },
 );
 

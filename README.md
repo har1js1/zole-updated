@@ -6,7 +6,7 @@ Greenfield app: React + Vite UI, Hono API, SQLite persistence, shared scoring li
 
 ```bash
 pnpm install
-cp .env.example apps/api/.env   # optional; or set env vars
+cp .env.example .env   # repo root (or apps/api/.env); API loads both on start
 ```
 
 **API** (port 3001):

@@ -3,14 +3,19 @@ import type { AppDb } from './db';
 import {
   computeHandDeltas,
   computeStandings,
+  favoredDealerAmongTableMates,
   PRESETS,
   seatPlayers,
+  tableRoundLoserPlayers,
   type HandForStandings,
+  type RoundHand,
 } from '@zole/scoring';
 import type { CreateHandInput, CreateTournamentInput } from '@zole/shared';
 import { hashSecret, newSlug, verifySecret } from './auth';
 import type { HandRow, SessionRole, TournamentConfig, TournamentRow } from './db';
 import { publish } from './sse';
+import { assignTableDealers } from './round-dealers';
+import { normalizeTournamentConfig } from './tournament-config';
 
 export interface HandPayload {
   game: string;
@@ -37,19 +42,29 @@ export class Store {
 
   createTournament(input: CreateTournamentInput): { slug: string; id: string } {
     if (input.joinCode === input.hostCode) throw new Error('codes_must_differ');
-    const tables = seatPlayers(input.players);
-    if (!tables) throw new Error('invalid_player_layout');
+    const seated = seatPlayers(input.players);
+    if (!seated) throw new Error('invalid_player_layout');
+    const tables = assignTableDealers(seated.map((t) => ({ name: t.name, players: [...t.players] })));
 
     const id = randomBytes(8).toString('hex');
     const slug = newSlug();
-    const config: TournamentConfig = {
+    const rulesPreset = input.rulesPreset ?? 'MG';
+    const config: TournamentConfig = normalizeTournamentConfig({
       players: input.players,
-      tables: tables.map((t) => ({ name: t.name, players: [...t.players] })),
+      tables,
       round: 1,
-      placementPoints: input.placementPoints ?? [6, 4, 2, 0],
-      rules: PRESETS.MG,
+      placementPoints: [...(input.placementPoints ?? [6, 4, 2, 0])],
+      rules: PRESETS[rulesPreset],
       history: [],
-    };
+      roundEnd: input.roundEnd ?? {
+        handsLimitEnabled: true,
+        handsPerTable: 24,
+        timeLimitEnabled: false,
+      },
+      maxRounds: input.maxRounds !== undefined ? input.maxRounds : 7,
+      roundStartedAt: Date.now(),
+      rulesPreset,
+    });
 
     this.db
       .prepare(
@@ -74,7 +89,7 @@ export class Store {
   }
 
   parseConfig(row: TournamentRow): TournamentConfig {
-    return JSON.parse(row.config_json) as TournamentConfig;
+    return normalizeTournamentConfig(JSON.parse(row.config_json) as TournamentConfig);
   }
 
   join(slug: string, code: string): { sessionId: string; role: SessionRole; tournamentId: string } | null {
@@ -243,6 +258,49 @@ export class Store {
     };
   }
 
+  listPlayerStatistics(): {
+    place: number;
+    name: string;
+    lp: number;
+    sm: number;
+    tournamentName: string;
+    tournamentSlug: string;
+    round: number;
+  }[] {
+    const rows: {
+      place: number;
+      name: string;
+      lp: number;
+      sm: number;
+      tournamentName: string;
+      tournamentSlug: string;
+      round: number;
+    }[] = [];
+    for (const { slug } of this.listActive()) {
+      const row = this.getBySlug(slug);
+      if (!row) continue;
+      const board = this.leaderboard(row.id);
+      for (const r of board.ranking) {
+        rows.push({
+          place: r.place,
+          name: r.name,
+          lp: r.lp,
+          sm: r.sm,
+          tournamentName: board.name,
+          tournamentSlug: board.slug,
+          round: board.round,
+        });
+      }
+    }
+    return rows.sort((a, b) => {
+      const lp = b.lp - a.lp;
+      if (lp !== 0) return lp;
+      const sm = b.sm - a.sm;
+      if (sm !== 0) return sm;
+      return a.name.localeCompare(b.name, 'lv');
+    });
+  }
+
   advanceRound(tournamentId: string): { round: number } {
     const row = this.db
       .prepare(`SELECT * FROM tournaments WHERE id = ?`)
@@ -250,10 +308,26 @@ export class Store {
     if (!row || row.status !== 'active') throw new Error('not_found');
 
     const config = this.parseConfig(row);
-    const { ranking } = this.leaderboard(tournamentId);
-    const order = ranking.map((r) => r.name);
-    const tables = seatPlayers(order);
-    if (!tables) throw new Error('invalid_player_layout');
+    const board = this.leaderboard(tournamentId);
+    const order = board.ranking.map((r) => r.name);
+    const seated = seatPlayers(order);
+    if (!seated) throw new Error('invalid_player_layout');
+
+    if (config.maxRounds != null && config.round >= config.maxRounds) {
+      throw new Error('Sasniegts maksimālais kārtu skaits.');
+    }
+
+    const endedRound = config.round;
+    const roundHands: RoundHand[] = this.loadHands(tournamentId).map((h) => ({
+      round: h.round,
+      tableIndex: h.table_index,
+      deltas: (JSON.parse(h.payload_json) as HandPayload).deltas,
+    }));
+    const tableLosers = tableRoundLoserPlayers(roundHands, endedRound, config.tables);
+    const tables = assignTableDealers(seated.map((t) => ({ name: t.name, players: [...t.players] })), {
+      favoredForTable: (players) =>
+        favoredDealerAmongTableMates(players, tableLosers, roundHands, endedRound),
+    });
 
     const nextConfig: TournamentConfig = {
       ...config,
@@ -265,7 +339,8 @@ export class Store {
         },
       ],
       round: config.round + 1,
-      tables: tables.map((t) => ({ name: t.name, players: [...t.players] })),
+      tables,
+      roundStartedAt: Date.now(),
     };
 
     this.db
@@ -279,7 +354,30 @@ export class Store {
   tournamentView(slug: string) {
     const row = this.getBySlug(slug);
     if (!row) return null;
-    const config = this.parseConfig(row);
+    let config = this.parseConfig(row);
+    if (config.tables.some((t) => !t.dealerName)) {
+      const priorRound = config.round - 1;
+      const priorTables =
+        config.history.find((h) => h.round === priorRound)?.tables ??
+        (priorRound >= 1 ? config.tables : undefined);
+      let favoredForTable: ((players: string[]) => string | undefined) | undefined;
+      if (priorRound >= 1 && priorTables) {
+        const roundHands: RoundHand[] = this.loadHands(row.id).map((h) => ({
+          round: h.round,
+          tableIndex: h.table_index,
+          deltas: (JSON.parse(h.payload_json) as HandPayload).deltas,
+        }));
+        const tableLosers = tableRoundLoserPlayers(roundHands, priorRound, priorTables);
+        favoredForTable = (players) =>
+          favoredDealerAmongTableMates(players, tableLosers, roundHands, priorRound);
+      }
+      const tables = assignTableDealers(
+        config.tables.map((t) => ({ name: t.name, players: [...t.players] })),
+        { favoredForTable },
+      );
+      config = { ...config, tables };
+      this.db.prepare(`UPDATE tournaments SET config_json = ? WHERE id = ?`).run(JSON.stringify(config), row.id);
+    }
     const hands = this.loadHands(row.id).map((h) => ({
       id: h.id,
       round: h.round,

@@ -38,6 +38,13 @@ export interface SessionRow {
   expires_at: number;
 }
 
+export type TournamentRoundEnd = {
+  handsLimitEnabled: boolean;
+  handsPerTable: number;
+  timeLimitEnabled: boolean;
+  timeMinutes?: number;
+};
+
 export interface TournamentConfig {
   players: string[];
   tables: { name: string; players: string[]; dealerName?: string }[];
@@ -45,6 +52,10 @@ export interface TournamentConfig {
   placementPoints: number[];
   rules: import('@zole/scoring').RulesConfig;
   history: { round: number; tables: { name: string; players: string[] }[] }[];
+  roundEnd?: TournamentRoundEnd;
+  maxRounds?: number | null;
+  roundStartedAt?: number;
+  rulesPreset?: 'MG';
 }
 
 export function openDatabase(path: string): AppDb {

@@ -28,3 +28,15 @@ body {
   min-height: 3rem;
   padding-inline: 1rem;
 }
+
+a[href],
+button:not(:disabled),
+[role='button']:not([aria-disabled='true']),
+label[for] {
+  cursor: pointer;
+}
+
+button:disabled,
+[role='button'][aria-disabled='true'] {
+  cursor: not-allowed;
+}

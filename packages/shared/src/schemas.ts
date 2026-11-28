@@ -7,15 +7,37 @@ const playerName = z
   .max(48)
   .refine((s) => !/[<>"\\]/.test(s), 'invalid_chars');
 
-export const createTournamentSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  players: z.array(playerName).min(3).refine((arr) => new Set(arr.map((x) => x.toLowerCase())).size === arr.length, {
-    message: 'duplicate_players',
-  }),
-  joinCode: z.string().trim().min(4).max(64),
-  hostCode: z.string().trim().min(4).max(64),
-  placementPoints: z.array(z.number()).length(4).optional(),
+const placementPointsTuple = z.tuple([z.number().finite(), z.number().finite(), z.number().finite(), z.number().finite()]);
+
+export const tournamentRoundEndSchema = z.object({
+  handsLimitEnabled: z.boolean(),
+  handsPerTable: z.number().int().min(1).max(999),
+  timeLimitEnabled: z.boolean(),
+  timeMinutes: z.number().int().min(1).max(24 * 60).optional(),
 });
+
+export const createTournamentSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    players: z.array(playerName).min(3).refine((arr) => new Set(arr.map((x) => x.toLowerCase())).size === arr.length, {
+      message: 'duplicate_players',
+    }),
+    joinCode: z.string().trim().min(3).max(64),
+    hostCode: z.string().trim().min(3).max(64),
+    placementPoints: placementPointsTuple.default([6, 4, 2, 0]),
+    roundEnd: tournamentRoundEndSchema.default({
+      handsLimitEnabled: true,
+      handsPerTable: 24,
+      timeLimitEnabled: false,
+    }),
+    maxRounds: z.number().int().min(1).max(999).nullable().default(7),
+    rulesPreset: z.literal('MG').default('MG'),
+  })
+  .refine((d) => d.joinCode !== d.hostCode, { message: 'codes_must_differ', path: ['hostCode'] })
+  .refine((d) => !d.roundEnd.timeLimitEnabled || d.roundEnd.timeMinutes != null, {
+    message: 'time_minutes_required',
+    path: ['roundEnd', 'timeMinutes'],
+  });
 
 export const joinTournamentSchema = z.object({
   slug: z.string().trim().min(1).max(32),

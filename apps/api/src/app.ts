@@ -28,6 +28,8 @@ export function createApp(store: Store, opts: { webOrigin: string; adminPassword
 
   app.get('/api/v1/tournaments', (c) => c.json(store.listActive()));
 
+  app.get('/api/v1/statistics/players', (c) => c.json({ players: store.listPlayerStatistics() }));
+
   app.post('/api/v1/tournaments', async (c) => {
     const body = await c.req.json().catch(() => null);
     const parsed = createTournamentSchema.safeParse(body);
