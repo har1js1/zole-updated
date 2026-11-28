@@ -68,9 +68,37 @@ export function createApp(store: Store, opts: { webOrigin: string; adminPassword
   });
 
   app.get('/api/v1/tournaments/:slug', (c) => {
-    const view = store.tournamentView(c.req.param('slug'));
-    if (!view) return c.json({ error: 'not_found' }, 404);
-    return c.json(view);
+    const slug = c.req.param('slug');
+    const row = store.getBySlug(slug);
+    const view = store.tournamentView(slug);
+    if (!view || !row) return c.json({ error: 'not_found' }, 404);
+
+    const sessionId = getCookie(c, COOKIE);
+    const session = sessionId ? store.getSession(sessionId) : null;
+    const viewerRole =
+      session?.tournamentId === row.id && (session.role === 'host' || session.role === 'player')
+        ? session.role
+        : undefined;
+
+    return c.json(viewerRole ? { ...view, viewerRole } : view);
+  });
+
+  app.post('/api/v1/tournaments/:slug/next-round', async (c) => {
+    const sessionId = getCookie(c, COOKIE);
+    if (!sessionId) return c.json({ error: 'unauthorized' }, 401);
+    const session = store.getSession(sessionId);
+    if (!session?.tournamentId || session.role !== 'host') return c.json({ error: 'forbidden' }, 403);
+
+    const row = store.getBySlug(c.req.param('slug'));
+    if (!row || row.id !== session.tournamentId) return c.json({ error: 'forbidden' }, 403);
+
+    try {
+      const result = store.advanceRound(row.id);
+      return c.json({ ok: true, ...result });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'error';
+      return c.json({ error: msg }, msg === 'not_found' ? 404 : 400);
+    }
   });
 
   app.get('/api/v1/tournaments/:slug/leaderboard', (c) => {

@@ -15,6 +15,13 @@ cp .env.example apps/api/.env   # optional; or set env vars
 pnpm --filter @zole/api dev
 ```
 
+If you see **`EADDRINUSE: :::3001`**, another API is still running (earlier terminal or `tsx watch`). Stop it with Ctrl+C in that window, or on Windows:
+
+```bash
+netstat -ano | findstr :3001
+taskkill //PID <pid> //F
+```
+
 **Web** (port 5173, proxies `/api` when `VITE_API_URL` is empty):
 
 ```bash
@@ -22,6 +29,14 @@ pnpm --filter @zole/web dev
 ```
 
 Set `WEB_ORIGIN=http://localhost:5173` on the API for CORS. Set `ADMIN_PASSWORD` to use `/admin`.
+
+### Windows: blocked native modules (WDAC / `pnpm` build scripts)
+
+- **API** uses Node’s built-in [`node:sqlite`](https://nodejs.org/api/sqlite.html) (no `better-sqlite3` compile step). Requires **Node ≥ 22.5** (you have 26).
+- **Web** sets `ROLLUP_SKIP_NODE_NATIVE=1` so Vite avoids Rollup’s `.node` addon when policy blocks it.
+- If `pnpm` reports **Ignored build scripts**, run `pnpm approve-builds` and allow **esbuild** (for Vite) only if the web app fails to start. You do **not** need `better-sqlite3` anymore.
+
+After dependency changes: `pnpm install` from the repo root.
 
 ## Tests (run manually)
 

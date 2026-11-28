@@ -50,7 +50,12 @@ export type TournamentView = {
   tables: { name: string; players: string[] }[];
   hands: unknown[];
   leaderboard: { ranking: LeaderboardRow[] };
+  viewerRole?: 'player' | 'host';
 };
+
+export function nextRound(slug: string) {
+  return json<{ ok: boolean; round: number }>(`/api/v1/tournaments/${slug}/next-round`, { method: 'POST' });
+}
 
 export function fetchTournament(slug: string) {
   return json<TournamentView>(`/api/v1/tournaments/${slug}`);
@@ -64,6 +69,7 @@ export function postHand(
     game: string;
     outcomeIndex?: number;
     mainPlayer?: string;
+    customPoints?: Record<string, number>;
     idempotencyKey?: string;
   },
 ) {

@@ -5,7 +5,17 @@ import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { Button, Card, Label } from '../components/Ui';
 import { postHand, type TournamentView } from '../lib/api';
 
-const games = Object.keys(PRESETS.MG.games);
+const games = [...Object.keys(PRESETS.MG.games), 'Custom', 'Pule'];
+
+function parseCustomPoints(players: string[], raw: Record<string, string>): Record<string, number> | null {
+  const out: Record<string, number> = {};
+  for (const p of players) {
+    const v = parseFloat(String(raw[p] ?? '').replace(',', '.'));
+    if (!Number.isFinite(v)) return null;
+    out[p] = v;
+  }
+  return out;
+}
 
 type Ctx = { tournament: TournamentView; slug: string };
 
@@ -19,6 +29,7 @@ export function TablePage() {
   const [game, setGame] = useState<string | null>(null);
   const [main, setMain] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<number | null>(null);
+  const [customPoints, setCustomPoints] = useState<Record<string, string>>({});
 
   const table = tableIndex === null ? null : tournament.tables[tableIndex];
   const active =
@@ -28,7 +39,22 @@ export function TablePage() {
 
   const outcomes = game ? PRESETS.MG.games[game as keyof typeof PRESETS.MG.games] : undefined;
 
-  const step = tableIndex === null ? 1 : !game ? 2 : game !== 'Custom' && game !== 'Pule' && main === null ? 3 : outcome === null && game !== 'Custom' && game !== 'Pule' ? 4 : 5;
+  const customParsed = table && game === 'Custom' ? parseCustomPoints(table.players, customPoints) : null;
+
+  const step =
+    tableIndex === null
+      ? 1
+      : !game
+        ? 2
+        : game === 'Custom' && !customParsed
+          ? 3
+          : game === 'Pule'
+            ? 4
+            : game !== 'Custom' && game !== 'Pule' && main === null
+              ? 3
+              : outcome === null && game !== 'Custom' && game !== 'Pule'
+                ? 4
+                : 5;
 
   const saveMut = useMutation({
     mutationFn: () =>
@@ -38,6 +64,7 @@ export function TablePage() {
         game: game!,
         outcomeIndex: outcome ?? undefined,
         mainPlayer: main ?? undefined,
+        customPoints: customParsed ?? undefined,
         idempotencyKey: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
       }),
     onSuccess: () => {
@@ -45,6 +72,7 @@ export function TablePage() {
       setGame(null);
       setMain(null);
       setOutcome(null);
+      setCustomPoints({});
     },
   });
 
@@ -102,8 +130,16 @@ export function TablePage() {
             <Card>
               <Label>Spēle</Label>
               {games.map((g) => (
-                <Button key={g} onClick={() => setGame(g)}>
-                  {g}
+                <Button
+                  key={g}
+                  onClick={() => {
+                    setGame(g);
+                    setMain(null);
+                    setOutcome(null);
+                    setCustomPoints({});
+                  }}
+                >
+                  {g === 'Pule' ? 'Visi nopasē (pule)' : g === 'Custom' ? 'Cits (ievadi pats)' : g}
                 </Button>
               ))}
             </Card>
@@ -129,6 +165,49 @@ export function TablePage() {
                   {pts})
                 </Button>
               ))}
+            </Card>
+          ) : null}
+
+          {game === 'Custom' ? (
+            <Card>
+              <Label>Punkti katram spēlētājam</Label>
+              {table.players.map((p) => (
+                <div key={p} className="mb-2 flex items-center gap-3">
+                  <span className="min-w-24 flex-1">{p}</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="any"
+                    className="w-28 rounded-xl border border-[#21424a] bg-[#0b1f25] px-3 py-3 text-(--color-fg)"
+                    value={customPoints[p] ?? ''}
+                    onChange={(e) => setCustomPoints((prev) => ({ ...prev, [p]: e.target.value }))}
+                  />
+                </div>
+              ))}
+              {customParsed ? (
+                <>
+                  <p className="mb-2 text-(--color-muted)">
+                    {table.players.map((p) => `${p}: ${customParsed[p]}`).join(' · ')}
+                  </p>
+                  <Button variant="primary" disabled={saveMut.isPending} onClick={() => saveMut.mutate()}>
+                    Saglabāt partiju
+                  </Button>
+                </>
+              ) : (
+                <p className="text-sm text-(--color-muted)">Ievadi skaitli katram spēlētājam.</p>
+              )}
+              {saveMut.error ? <p className="text-(--color-negative)">{saveMut.error.message}</p> : null}
+            </Card>
+          ) : null}
+
+          {game === 'Pule' ? (
+            <Card>
+              <Label>Visi nopasē (pule)</Label>
+              <p className="mb-3 text-(--color-muted)">Katram spēlētājam −1 punkts.</p>
+              <Button variant="primary" disabled={saveMut.isPending} onClick={() => saveMut.mutate()}>
+                Saglabāt partiju
+              </Button>
+              {saveMut.error ? <p className="text-(--color-negative)">{saveMut.error.message}</p> : null}
             </Card>
           ) : null}
 

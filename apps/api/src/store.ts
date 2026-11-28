@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import type Database from 'better-sqlite3';
+import type { AppDb } from './db';
 import {
   computeHandDeltas,
   computeStandings,
@@ -26,7 +26,7 @@ export interface HandPayload {
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export class Store {
-  constructor(private db: Database.Database) {}
+  constructor(private db: AppDb) {}
 
   listActive(): { slug: string; name: string }[] {
     const rows = this.db
@@ -241,6 +241,39 @@ export class Store {
         sm: st.sm[name] ?? 0,
       })),
     };
+  }
+
+  advanceRound(tournamentId: string): { round: number } {
+    const row = this.db
+      .prepare(`SELECT * FROM tournaments WHERE id = ?`)
+      .get(tournamentId) as TournamentRow | undefined;
+    if (!row || row.status !== 'active') throw new Error('not_found');
+
+    const config = this.parseConfig(row);
+    const { ranking } = this.leaderboard(tournamentId);
+    const order = ranking.map((r) => r.name);
+    const tables = seatPlayers(order);
+    if (!tables) throw new Error('invalid_player_layout');
+
+    const nextConfig: TournamentConfig = {
+      ...config,
+      history: [
+        ...config.history,
+        {
+          round: config.round,
+          tables: config.tables.map((t) => ({ name: t.name, players: [...t.players] })),
+        },
+      ],
+      round: config.round + 1,
+      tables: tables.map((t) => ({ name: t.name, players: [...t.players] })),
+    };
+
+    this.db
+      .prepare(`UPDATE tournaments SET config_json = ? WHERE id = ?`)
+      .run(JSON.stringify(nextConfig), tournamentId);
+
+    publish(tournamentId, { type: 'tournament.updated', round: nextConfig.round });
+    return { round: nextConfig.round };
   }
 
   tournamentView(slug: string) {

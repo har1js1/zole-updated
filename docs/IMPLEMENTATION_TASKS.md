@@ -137,7 +137,7 @@ Tasks run in order. **`depends_on`** must all be `done` before a task is runnabl
 
 ## Task 09 — Custom & Pule hand entry (UI)
 
-- **status:** pending
+- **status:** done
 - **depends_on:** 06, 03
 - **scope:** `TablePage.tsx` — custom numeric inputs; Pule one-tap save
 - **test:** `pnpm --filter @zole/scoring test` + manual hand save
@@ -149,7 +149,7 @@ Tasks run in order. **`depends_on`** must all be `done` before a task is runnabl
 
 ## Task 10 — Host next round (API + minimal UI)
 
-- **status:** pending
+- **status:** done
 - **depends_on:** 05, 06, 08
 - **scope:** `store.advanceRound()`, `POST /api/v1/tournaments/:slug/next-round` (host only), button on tournament hub for host role
 - **test:** `pnpm --filter @zole/api test`

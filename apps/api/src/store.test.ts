@@ -1,10 +1,10 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { openDatabase } from './db';
 import { Store } from './store';
-import type Database from 'better-sqlite3';
+import type { AppDb } from './db';
 
 describe('Store', () => {
-  let db: Database.Database;
+  let db: AppDb;
   let store: Store;
 
   beforeEach(() => {
@@ -59,6 +59,29 @@ describe('Store', () => {
         mainPlayer: 'A',
       }),
     ).toThrow('main_not_active');
+  });
+
+  it('advances round and re-seats by standings', () => {
+    const { slug } = store.createTournament({
+      name: 'Rounds',
+      players: ['A', 'B', 'C'],
+      joinCode: 'join2222',
+      hostCode: 'host2222',
+    });
+    const row = store.getBySlug(slug)!;
+    store.addHand(row.id, {
+      tableIndex: 0,
+      dealerIndex: 0,
+      game: 'Lielais',
+      outcomeIndex: 0,
+      mainPlayer: 'A',
+    });
+
+    const { round } = store.advanceRound(row.id);
+    expect(round).toBe(2);
+    const view = store.tournamentView(slug)!;
+    expect(view.round).toBe(2);
+    expect(view.tables[0]!.players).toContain('A');
   });
 
   it('builds leaderboard ordering by LP then SM', () => {

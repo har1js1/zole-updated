@@ -1,9 +1,9 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Link, Outlet, useParams } from 'react-router-dom';
 import { fetchEventSource } from '@microsoft/fetch-event-source';
-import { Card, Shell } from '../components/Ui';
-import { fetchTournament } from '../lib/api';
+import { Button, Card, Shell } from '../components/Ui';
+import { fetchTournament, nextRound } from '../lib/api';
 
 export function TournamentPage() {
   const { slug = '' } = useParams();
@@ -13,6 +13,11 @@ export function TournamentPage() {
     queryKey: ['tournament', slug],
     queryFn: () => fetchTournament(slug),
     enabled: !!slug,
+  });
+
+  const advanceMut = useMutation({
+    mutationFn: () => nextRound(slug),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['tournament', slug] }),
   });
 
   useEffect(() => {
@@ -25,7 +30,7 @@ export function TournamentPage() {
       onmessage(ev) {
         if (!ev.data) return;
         const msg = JSON.parse(ev.data) as { type: string };
-        if (msg.type === 'hand.created' || msg.type === 'snapshot') {
+        if (msg.type === 'hand.created' || msg.type === 'snapshot' || msg.type === 'tournament.updated') {
           qc.invalidateQueries({ queryKey: ['tournament', slug] });
         }
       },
@@ -55,6 +60,23 @@ export function TournamentPage() {
   return (
     <Shell>
       <h1 className="mb-4 text-2xl font-semibold text-(--color-gold)">{t.name}</h1>
+      <p className="mb-3 text-sm text-(--color-muted)">{t.round}. kārta</p>
+      {t.viewerRole === 'host' ? (
+        <Card>
+          <Button
+            variant="primary"
+            disabled={advanceMut.isPending}
+            onClick={() => {
+              if (window.confirm(`Sākt ${t.round + 1}. kārtu? Spēlētāji tiks sadalīti pēc tabulas.`)) {
+                advanceMut.mutate();
+              }
+            }}
+          >
+            Sākt nākamo kārtu
+          </Button>
+          {advanceMut.error ? <p className="text-(--color-negative)">{advanceMut.error.message}</p> : null}
+        </Card>
+      ) : null}
       <nav className="mb-4 grid grid-cols-2 gap-2">
         <Link className="touch-target flex items-center justify-center rounded-xl border border-[#21424a] bg-[#133038]" to="table">
           Punki pie galda
