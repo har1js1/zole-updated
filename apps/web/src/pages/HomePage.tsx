@@ -19,7 +19,11 @@ export function HomePage() {
   });
 
   const createMut = useMutation({
-    mutationFn: createTournament,
+    mutationFn: async (input: { name: string; players: string[]; joinCode: string; hostCode: string }) => {
+      const { slug } = await createTournament(input);
+      await joinTournament(slug, input.hostCode);
+      return { slug };
+    },
     onSuccess: (d) => {
       qc.invalidateQueries({ queryKey: ['tournaments'] });
       navigate(`/t/${d.slug}`);

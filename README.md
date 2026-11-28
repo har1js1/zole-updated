@@ -36,7 +36,13 @@ pnpm test
 
 1. Open **Agent** chat and run **`/next`** (project command in `.cursor/commands/next.md`).
 2. The agent completes **one** task from [docs/IMPLEMENTATION_TASKS.md](./docs/IMPLEMENTATION_TASKS.md).
-3. Run the **test** command shown in the reply; if it passes, use the **git add** / **git commit** block.
+3. Run the **test** command from the reply; if it passes, copy the **Commit** block in order:
+
+```bash
+git add .
+git commit -m "<message from task>"
+git push
+```
 
 Reload the window once if `/next` does not appear in the `/` menu.
 

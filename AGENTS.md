@@ -63,7 +63,7 @@ Analyzed snapshot: `zole-punkti-main` — use for feature checklist and default 
 
 ## Task workflow
 
-Use **`/next`** in Agent chat to implement a single item from [docs/IMPLEMENTATION_TASKS.md](docs/IMPLEMENTATION_TASKS.md). The agent must pick the lowest **runnable** pending task (all `depends_on` are `done`); if blocked, report blockers instead of skipping ahead. Do not run tests in the agent; the developer commits after manual `pnpm test`.
+Use **`/next`** in Agent chat to implement a single item from [docs/IMPLEMENTATION_TASKS.md](docs/IMPLEMENTATION_TASKS.md). The agent must pick the lowest **runnable** pending task (all `depends_on` are `done`); if blocked, report blockers instead of skipping ahead. Do not run tests in the agent; the developer commits after manual `pnpm test` with `git add .`, then `git commit -m`, then `git push` (see task list).
 
 ## Commands (once scaffolded)
 

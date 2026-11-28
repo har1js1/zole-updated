@@ -17,14 +17,13 @@ You are working on the **Zole** repo (`zole-updated`). Implement **exactly one**
 4. Implement the task only. Do not start the next task.
 5. **Do not run** `pnpm test`, `pnpm build`, or lint in the agent — the user runs tests manually.
 6. Update `docs/IMPLEMENTATION_TASKS.md`: set that task’s `status` to `done`.
-7. End with a **Commit** block (copy-paste):
+7. End with **Test** and **Commit** sections. Commit must be **exactly these three lines in order** (fill in the task’s **commit message**):
 
-```text
-git add <paths from task git add line>
+```bash
+git add .
 git commit -m "<commit message from task>"
+git push
 ```
-
-Include the task’s **test:** line for the user.
 
 ## Blocked / out-of-order work
 
