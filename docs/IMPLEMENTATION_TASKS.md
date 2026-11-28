@@ -166,7 +166,7 @@ Tasks run in order. **`depends_on`** must all be `done` before a task is runnabl
 
 ## Task 11 — Production polish (small)
 
-- **status:** pending
+- **status:** done
 - **depends_on:** 06
 - **scope:** `apps/web/src/vite-env.d.ts`, tournament index default route, empty live copy
 - **test:** `pnpm --filter @zole/web build`

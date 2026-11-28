@@ -1,8 +1,11 @@
 import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
 
-export type AppDb = DatabaseSync;
+const nodeRequire = createRequire(import.meta.url);
+const { DatabaseSync } = nodeRequire('node:sqlite') as typeof import('node:sqlite');
+
+export type AppDb = InstanceType<typeof DatabaseSync>;
 
 export type SessionRole = 'player' | 'host' | 'admin';
 

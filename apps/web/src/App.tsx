@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AdminPage } from './pages/AdminPage';
 import { HomePage } from './pages/HomePage';
 import { LivePage } from './pages/LivePage';
@@ -11,6 +11,7 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/admin" element={<AdminPage />} />
       <Route path="/t/:slug" element={<TournamentPage />}>
+        <Route index element={<Navigate to="table" replace />} />
         <Route path="table" element={<TablePage />} />
         <Route path="live" element={<LivePage />} />
       </Route>
